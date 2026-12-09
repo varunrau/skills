@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize an Apple Health export into stats.json for a "year wrapped" page.
+"""Summarize an Apple Health export into stats.json for a "health wrapped" page.
 
 usage: python3 health_stats.py export.zip [YEAR] > stats.json
        (export.zip as exported from the Health app, or the unzipped export.xml)

@@ -1,9 +1,9 @@
 ---
-name: year-wrapped
-description: Build a personalized Spotify-Wrapped-style story webpage of someone's year from their Apple Health export (export.zip). Use when asked for a "year wrapped", health recap, or year-in-review page from Apple Health data.
+name: health-wrapped
+description: Build a personalized Spotify-Wrapped-style story webpage of someone's year from their Apple Health export (export.zip). Use when asked for a "health wrapped", "year wrapped", health recap, or year-in-review page from Apple Health data.
 ---
 
-# Year Wrapped from Apple Health
+# Health Wrapped from Apple Health
 
 Use this when someone wants a tap-through story webpage of their year built from their Apple Health data (`export.zip` or `export.xml`). The result is one self-contained HTML page: a 9:16 phone-shaped story with 10–16 full-bleed slides, each showing one number, one sentence and one visual. Do not use it for general health dashboards, medical interpretation, or data from other platforms (Fitbit, Garmin, Google Fit) unless the person converts it first.
 

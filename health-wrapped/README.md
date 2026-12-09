@@ -1,4 +1,4 @@
-# year-wrapped
+# health-wrapped
 
 An agent skill that turns an Apple Health export into a personalized, Spotify-Wrapped-style story webpage of someone's year: one number, one sentence and one visual per slide, chosen from what *their* data shows.
 
@@ -13,7 +13,7 @@ assets/template.html      a working story-page engine to build on
 Install with the skills CLI:
 
 ```
-npx skills add https://github.com/varunrau/skills/tree/main/year-wrapped
+npx skills add https://github.com/varunrau/skills/tree/main/health-wrapped
 ```
 
 Then ask: "Make me a 2026 wrapped page from my Apple Health export" and point it at your `export.zip` (Health app → profile picture → Export All Health Data).

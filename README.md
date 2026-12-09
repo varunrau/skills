@@ -4,7 +4,7 @@ Agent skills by Varun Rau. Each folder is one skill with a `SKILL.md`.
 
 | Skill | What it does |
 |---|---|
-| [year-wrapped](year-wrapped/) | Turns an Apple Health export into a personalized, Spotify-Wrapped-style story webpage of someone's year. |
+| [health-wrapped](health-wrapped/) | Turns an Apple Health export into a personalized, Spotify-Wrapped-style story webpage of someone's year. |
 
 ## Install
 
