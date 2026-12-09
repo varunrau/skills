@@ -39,7 +39,7 @@ The script streams the XML, so multi-gigabyte exports are fine. It de-duplicates
 Sanity-check `stats.json` before using it:
 
 - Steps per year should be plausible (roughly 1–7 million). A year far above the others usually means double-counted sources; one far below usually means a year without a Watch.
-- Workout types depend on the app that logged them, so a sport can be undercounted (one test export showed 16 tennis workouts where the person counted 48). Confirm the count of their top sport before building a slide on it.
+- Workout types depend on the app that logged them, so a sport can be undercounted (sessions logged by a third-party app, or as a different workout type, are easy to miss). Confirm the count of their top sport before building a slide on it.
 - Years before the person had an iPhone or Watch are partial. Leave them out of comparisons (`first_day` tells you where data starts).
 - `home` is the rounded start point of their workout routes. Name the city from the coordinates, and confirm it with the person ("Looks like you're in Austin, right?"). If there are no routes, ask where they're based.
 - If `partial_year` is true, every comparison must say so in the copy ("By December 8…"). Comparisons across years are already over the same date range.
