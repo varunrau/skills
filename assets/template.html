@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAME’s YEAR, wrapped</title>
+<meta name="description" content="NAME’s YEAR, wrapped: a year of steps, sleep and heartbeats.">
+<link rel="icon" href="/ABS/PATH/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website"><meta property="og:url" content="https://SITE/PATH/">
+<meta property="og:title" content="NAME’s YEAR, wrapped"><meta property="og:image" content="https://SITE/PATH/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+  /* --u = 1% of the phone's width, but never more than its height allows: text fits short, wide screens */
+  :root{--u:min(1cqw,.5625cqh)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0b0b0b;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  .phone{position:relative;height:min(100%,880px);aspect-ratio:9/16;max-width:100%;border-radius:22px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);user-select:none;-webkit-user-select:none;touch-action:manipulation;container-type:size}
+  @media (max-width:520px),(pointer:coarse){.phone{height:100%;width:100%;aspect-ratio:auto;border-radius:0}}
+  .bars{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:4px;z-index:5}
+  .bars span{flex:1;height:3px;border-radius:2px;background:rgba(0,0,0,.18);overflow:hidden}
+  .bars span i{display:block;height:100%;width:0;background:currentColor}
+  .pp{position:absolute;top:26px;right:16px;z-index:6;background:none;border:0;color:inherit;font:600 12px Inter;cursor:pointer;opacity:.8;padding:6px}
+  .slide{position:absolute;inset:0;padding:min(78px,11cqh) 28px min(34px,5cqh);display:flex;flex-direction:column;opacity:0;transition:opacity .35s;overflow:hidden}
+  .slide.on{opacity:1}
+  .slide>*:not(.deco){position:relative;z-index:1}
+  .deco{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .bleed{margin-left:-28px;margin-right:-28px;margin-bottom:max(-34px,-5cqh)}
+  /* center a group vertically: first child gets .top-auto, last gets .bot-auto. Never leave a dead gap mid-slide */
+  .top-auto{margin-top:auto}.bot-auto{margin-bottom:auto}
+  /* exactly two type styles */
+  .eb{font-size:clamp(19px,calc(var(--u)*5.5),25px);font-weight:700;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+  .num{font-weight:900;letter-spacing:-.03em;line-height:.85;font-variant-numeric:tabular-nums;white-space:nowrap;padding-bottom:.11em}
+  .a{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
+  .slide.on .a{opacity:1;transform:none}
+  .slide.on .d1{transition-delay:.15s}.slide.on .d2{transition-delay:.45s}.slide.on .d3{transition-delay:.9s}
+  /* year bars */
+  .yb{display:flex;align-items:flex-end;gap:6px;flex:1;min-height:0}
+  .yb .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+  .yb .b{width:100%;border-radius:6px 6px 2px 2px;background:currentColor;opacity:.2;height:0;transition:height 1s cubic-bezier(.2,.7,.2,1)}
+  .yb .cur .b{opacity:1}.yb .y{font-size:11px;font-weight:700;opacity:.6}.yb .cur .y{opacity:1;font-weight:900}
+  canvas.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .nav{position:absolute;inset:0;display:grid;grid-template-columns:1fr 2fr;z-index:4}
+  @media (prefers-reduced-motion:reduce){.a,.yb .b{transition:none!important}}
+</style></head>
+<body><div class="stage"><div class="phone" id="phone">
+  <div class="bars" id="bars"></div><button class="pp" id="pp" aria-label="Pause">❚❚</button>
+  <div id="slides"></div><div class="nav"><div id="prev"></div><div id="next"></div></div>
+</div></div>
+<script>
+const S = /*STATS*/{"year":2026,"steps":{"ytd_by_year":{"2024":3.1e6,"2025":3.4e6,"2026":3.8e6}}}/*END*/;  // paste only the aggregates you use
+const Y=S.year, fmt=n=>Math.round(n).toLocaleString("en-US");
+const count=n=>`<span data-count="${n}">0</span>`;  // counts up when the slide opens
+const yearBars=o=>{const ys=Object.keys(o), mx=Math.max(...Object.values(o));
+  return `<div class="yb">${ys.map(y=>`<div class="c ${+y===Y?"cur":""}"><div class="b" data-h="${o[y]/mx*100}"></div><div class="y">’${y.slice(2)}</div></div>`).join("")}</div>`;};
+
+// Each slide: [background (6-digit hex), ink, html]. One number, one sentence, one visual.
+const SLIDES=[
+  ["#111111","#ffffff",`<div class="num top-auto a d1" style="font-size:calc(var(--u)*28)">${Y}</div><div class="eb bot-auto a d2">wrapped.</div>`],
+  ["#d4ff3a","#0d0d0d",`
+    <div class="eb a d1">You walked</div>
+    <div class="num a d2" style="font-size:calc(var(--u)*14.8);margin-top:8px">${count(S.steps.ytd_by_year[Y])}</div>
+    <div class="eb a d3" style="margin-top:12px">steps. More than any year before.</div>
+    <div class="bleed a d3" style="flex:1;display:flex;padding:20px 14px 24px;min-height:0">${yearBars(S.steps.ytd_by_year)}</div>`],
+  ["#14173f","#ffb86b",`<div class="deco"><canvas class="scene" data-scene="dots"></canvas></div>
+    <div class="num top-auto a d1" style="font-size:calc(var(--u)*30)">42</div><div class="eb bot-auto a d2" style="color:#fff">example canvas slide</div>`],
+];
+
+// Canvas scenes: SCENES[name](canvas, slideEl). Stop when the slide loses .on or a newer run starts.
+const SCENES={
+  dots(cv,el){const ctx=cv.getContext("2d"), dpr=Math.min(2,devicePixelRatio||1), W=cv.clientWidth, H=cv.clientHeight;
+    cv.width=W*dpr; cv.height=H*dpr; ctx.scale(dpr,dpr); const run={}; cv._run=run; const t0=performance.now();
+    const frame=now=>{if(!el.classList.contains("on")||cv._run!==run) return; const T=(now-t0)/1000; ctx.clearRect(0,0,W,H);
+      ctx.fillStyle="#fff"; for(let i=0;i<60;i++){ctx.globalAlpha=.3+.3*Math.sin(T*2+i); ctx.fillRect((i*97)%W,(i*53)%H,2,2);} requestAnimationFrame(frame);};
+    requestAnimationFrame(frame);},
+};
+
+// ---- engine
+const host=document.getElementById("slides"), bars=document.getElementById("bars"), phone=document.getElementById("phone");
+SLIDES.forEach(([bg,ink,html])=>{const el=document.createElement("section"); el.className="slide"; el.style.background=bg; el.style.color=ink;
+  el.innerHTML=html; host.appendChild(el); bars.insertAdjacentHTML("beforeend","<span><i></i></span>");});
+const slides=[...host.children], fills=[...bars.querySelectorAll("i")], DUR=8000;
+let idx=0, t0=0, elapsed=0, paused=false;
+const light=c=>{const n=parseInt(c.slice(1),16); return ((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>140;};
+function animateIn(el){
+  el.querySelectorAll("[data-h]").forEach(b=>b.style.height="0");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.querySelectorAll("[data-h]").forEach((b,i)=>{b.style.transitionDelay=(.5+i*.05)+"s"; b.style.height=b.dataset.h+"%";})));
+  requestAnimationFrame(()=>el.querySelectorAll("canvas[data-scene]").forEach(c=>SCENES[c.dataset.scene](c,el)));
+  el.querySelectorAll("[data-count]").forEach(c=>{const to=+c.dataset.count, s=performance.now()+300;
+    const step=now=>{const p=Math.min(1,Math.max(0,(now-s)/1400)); c.textContent=fmt(to*(1-Math.pow(1-p,3))); if(p<1&&slides[idx]===el) requestAnimationFrame(step); else c.textContent=fmt(to);};
+    requestAnimationFrame(step);});
+}
+function show(i){ i=Math.max(0,i); if(i>=slides.length) i=0;
+  slides[idx].classList.remove("on"); idx=i; const el=slides[idx]; el.classList.add("on");
+  const [bg,ink]=SLIDES[idx]; phone.style.color=ink; bars.style.color=ink;
+  bars.querySelectorAll("span").forEach(s=>s.style.background=light(bg)?"rgba(0,0,0,.18)":"rgba(255,255,255,.25)");
+  fills.forEach((f,j)=>f.style.width=j<idx?"100%":"0"); elapsed=0; t0=performance.now(); animateIn(el);}
+function tick(now){ if(!paused){elapsed=now-t0; fills[idx].style.width=Math.min(100,elapsed/DUR*100)+"%"; if(elapsed>=DUR&&idx<slides.length-1) show(idx+1);} else t0=now-elapsed; requestAnimationFrame(tick);}
+document.getElementById("next").onclick=()=>show(idx+1); document.getElementById("prev").onclick=()=>show(idx-1);
+const pp=document.getElementById("pp"); pp.onclick=e=>{e.stopPropagation(); paused=!paused; pp.textContent=paused?"▶":"❚❚";};
+let hold; const nav=document.querySelector(".nav");   // press and hold to pause, like stories
+nav.addEventListener("pointerdown",()=>{hold=setTimeout(()=>{paused=true; nav.dataset.held=1;},220);});
+nav.addEventListener("pointerup",e=>{clearTimeout(hold); if(nav.dataset.held){delete nav.dataset.held; paused=pp.textContent==="▶"; e.stopPropagation(); e.preventDefault();}},true);
+addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key===" "){e.preventDefault(); show(idx+1);} if(e.key==="ArrowLeft") show(idx-1);});
+show(0); requestAnimationFrame(tick);
+</script></body></html>
