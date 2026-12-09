@@ -7,7 +7,7 @@ description: Build a personalized Spotify-Wrapped-style story webpage of someone
 
 Use this when someone wants a tap-through story webpage of their year built from their Apple Health data (`export.zip` or `export.xml`). The result is one self-contained HTML page: a 9:16 phone-shaped story with 10–16 full-bleed slides, each showing one number, one sentence and one visual. Do not use it for general health dashboards, medical interpretation, or data from other platforms (Fitbit, Garmin, Google Fit) unless the person converts it first.
 
-The page must be about *this* person. Every slide is chosen from what their data actually shows and where they actually live. Never reuse slides, comparisons or copy from a previous person's page.
+The page must be about *this* person. Every slide is chosen from what their data actually shows and with information you know about them from your experience and their data.
 
 Files in this skill:
 
@@ -17,16 +17,7 @@ Files in this skill:
 ## Inputs
 
 - **Required:** the Health export. In the Health app: profile picture → Export All Health Data → `export.zip`. It contains `apple_health_export/export.xml` and, if they record outdoor workouts, `workout-routes/*.gpx`.
-- **Ask for:** the name to show (first name is enough), which year (default: the latest year in the data), and where the page will be hosted, if anywhere.
-- **Optional, ask once:** anything they're proud of this year or want left out. Some people won't want weight, sleep or heart data shown.
-- **Tools:** Python 3 (standard library only), a browser or headless Chromium for screenshots. If there's no way to run code, ask the person to run the script and paste `stats.json`.
-
-## Privacy rules
-
-- Health data is sensitive. Work on it locally; never upload the raw export anywhere.
-- The finished page contains only the handful of aggregates it shows, never the raw export or daily logs beyond what a visual needs.
-- Location is city-level at most. Never show coordinates, street names, a home address or route maps that reveal where someone lives.
-- Publishing to a public URL is the person's decision. Confirm before deploying.
+- **Tools:** Python 3 (standard library only), a browser or headless Chromium for screenshots.
 
 ## Step 1: Summarize the export
 
@@ -35,14 +26,6 @@ python3 scripts/health_stats.py export.zip [YEAR] > stats.json
 ```
 
 The script streams the XML, so multi-gigabyte exports are fine. It de-duplicates overlapping sources (iPhone and Watch both count steps; summing them double-counts), compares years over the same date range when the year isn't over, and finds the most common workout start location.
-
-Sanity-check `stats.json` before using it:
-
-- Steps per year should be plausible (roughly 1–7 million). A year far above the others usually means double-counted sources; one far below usually means a year without a Watch.
-- Workout types depend on the app that logged them, so a sport can be undercounted (sessions logged by a third-party app, or as a different workout type, are easy to miss). Confirm the count of their top sport before building a slide on it.
-- Years before the person had an iPhone or Watch are partial. Leave them out of comparisons (`first_day` tells you where data starts).
-- `home` is the rounded start point of their workout routes. Name the city from the coordinates, and confirm it with the person ("Looks like you're in Austin, right?"). If there are no routes, ask where they're based.
-- If `partial_year` is true, every comparison must say so in the copy ("By December 8…"). Comparisons across years are already over the same date range.
 
 ## Step 2: Find this person's stories
 
@@ -92,8 +75,6 @@ Make every comparison local and personal:
 
 Write copy as second person, warm and a little playful, with no health advice and no judgement (never "you should sleep more"). Every number on the page must come from `stats.json` or from arithmetic you can show. If a fact can't be verified, cut it.
 
-Before building, show the person the slide list (one line per slide: the number, the sentence, the visual) and let them cut or add.
-
 ## Step 3: Build the page
 
 Copy `assets/template.html`. It is a complete, working story engine: progress bars, tap right or left to go forward or back, press and hold to pause, arrow keys, autoplay (8 s per slide), count-up numbers, growing bars, and canvas scenes. Replace the example slides with the chosen ones, paste only the aggregates you use into `S`, and fill in the `NAME`, `YEAR`, `SITE` and `PATH` placeholders in the head.
@@ -108,7 +89,7 @@ Copy `assets/template.html`. It is a complete, working story engine: progress ba
 - Size with `var(--u)` (1% of the phone width, capped by its height) instead of vw or px, so text fits short, wide phones.
 - Vertically center a group when it doesn't fill the slide (`.top-auto` on the first element, `.bot-auto` on the last). Never leave a big dead gap between a visual pinned to the top and text pinned to the bottom.
 - Canvas scenes go inside a `.deco` layer so they sit behind the text without taking up space.
-- Illustrations should be crafted, not generic: draw with flat colors, one shade and one highlight per shape, and a consistent outline. If something looks like clip art, redraw it.
+- Illustrations should be crafted, not generic: draw with flat colors, one shade and one highlight per shape, and a consistent outline. If something looks like clip art or AI slop, redraw it.
 - Respect `prefers-reduced-motion`.
 - Optional opener: a gift-wrap intro where the person's name and year sit on a tag over wrapping paper whose pattern uses *their* motifs (their sport, their food, their mountain, plus snow and pines). The wrap then peels away like a page turning to reveal the first slide. Draw the pattern yourself as SVG; don't use stock images that need credit.
 
@@ -116,7 +97,6 @@ Copy `assets/template.html`. It is a complete, working story engine: progress ba
 
 - **Numbers:** re-read every number on the page against `stats.json` and your arithmetic. Check the partial-year wording.
 - **Fit:** screenshot every slide at 495×880 (desktop), 390×844 (iPhone) and 382×580 (a short, wide screen). Nothing may be cut off, overlap, or wrap awkwardly. Big numbers stay on one line.
-- **Screenshot tips:** headless Chromium needs two tweaks to show final states. Replace `requestAnimationFrame` with a timer shim (`window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),16)`) and add `*{transition:none!important}` to the CSS. Remove the Google Fonts link for offline renders, or load local font files. Headless also crops the bottom of short windows, so render small sizes inside an iframe of the target size, or use a taller window and crop.
 - **Look:** check each slide for dead space, crowding and anything that reads as generic. Fix and re-check.
 
 ## Step 5: Share assets and delivery
@@ -125,11 +105,3 @@ Copy `assets/template.html`. It is a complete, working story engine: progress ba
 - **Favicon:** a simple SVG (a gift box works), plus a PNG fallback and a 180×180 apple-touch-icon. Use absolute paths in the `href` so the icon still loads when the URL has no trailing slash.
 - **og:url and og:image** must be absolute https URLs on the final host.
 - Deliver the single HTML file (plus `og.png` and icons). If deploying, confirm first, then load the live URL and check the preview with a fresh link (add `?v=2` to bust caches).
-
-## When things are missing
-
-- **No Watch data** (iPhone only): steps, distance and flights still work. Skip heart rate, VO2 max, sleep and workouts.
-- **No workout routes:** ask the person's city for the distance trip, or compare distance to something non-geographic (marathons: 26.2 mi each).
-- **Less than one prior year of data:** drop year-over-year bars. Use within-year stories (best day, weekday, streaks, time of day).
-- **The script fails on an odd export:** print the distinct `Record` types and their counts, then adapt the parser rather than guessing values.
-- **The person disputes a number:** trust their correction only if the data supports it, or drop the slide.
