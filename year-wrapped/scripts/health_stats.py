@@ -5,8 +5,10 @@ usage: python3 health_stats.py export.zip [YEAR] > stats.json
        (export.zip as exported from the Health app, or the unzipped export.xml)
 
 Streams the XML, so multi-GB exports are fine. Standard library only.
-Overlapping sources (iPhone + Watch both counting steps) are de-duplicated
-by taking, for each hour, the largest per-source total rather than the sum.
+Overlapping sources (iPhone + Watch both counting steps) are de-duplicated the
+way the Health app does it, roughly: each day uses its main source (the one
+with the biggest total) and falls back to other sources only for hours the
+main source has no data.
 """
 import sys, json, zipfile, math, re, statistics as st
 from collections import defaultdict, Counter
@@ -36,7 +38,7 @@ HOURLY = {  # type -> (key, converter from (value, unit) to canonical)
 }
 hourly = {k: defaultdict(lambda: defaultdict(float)) for k, _ in HOURLY.values()}  # key -> (day,hour) -> source -> sum
 rhr, vo2, hrv = {}, [], defaultdict(list)
-hr_sum = defaultdict(float); hr_n = defaultdict(int)
+hr_hour = defaultdict(lambda: [0.0, 0])  # (day, hour) -> [sum, n]; hourly means stop workouts dominating
 sleep = defaultdict(list)  # wake date -> [(start, end)]
 workouts = []
 
@@ -58,7 +60,7 @@ for ev, el in ET.iterparse(f, events=("end",)):
         elif t == "HKQuantityTypeIdentifierHeartRateVariabilitySDNN":
             hrv[ts(a["startDate"]).year].append(float(a["value"]))
         elif t == "HKQuantityTypeIdentifierHeartRate":
-            y = int(a["startDate"][:4]); hr_sum[y] += float(a["value"]); hr_n[y] += 1
+            s = ts(a["startDate"]); c = hr_hour[(s.date(), s.hour)]; c[0] += float(a["value"]); c[1] += 1
         elif t == "HKCategoryTypeIdentifierSleepAnalysis" and "Asleep" in a.get("value", ""):
             s, e = ts(a["startDate"]), ts(a["endDate"])
             sleep[e.date()].append((s, e))
@@ -80,14 +82,24 @@ for ev, el in ET.iterparse(f, events=("end",)):
     elif tag in ("ActivitySummary", "ClinicalRecord", "Correlation"):
         el.clear()
 
-# ---- de-duplicate overlapping sources: per hour take the biggest source, then sum per day
-daily = {}
+# ---- de-duplicate overlapping sources: each day's main source, other sources only for hours it missed
+# (taking the max per hour instead inflates totals ~5%: two devices measuring the same walk differ a little each hour)
+def dedupe(cells):
+    src_day = defaultdict(lambda: defaultdict(float))
+    for (day, h), by_src in cells.items():
+        for k, v in by_src.items(): src_day[day][k] += v
+    main = {day: max(t, key=t.get) for day, t in src_day.items()}
+    per_hour = {}
+    for (day, h), by_src in cells.items():
+        per_hour[(day, h)] = by_src[main[day]] if main[day] in by_src else max(by_src.values())
+    return per_hour
+daily = {}; hour_steps = defaultdict(float)
 for key, cells in hourly.items():
     d = defaultdict(float)
-    for (day, h), by_src in cells.items(): d[day] += max(by_src.values())
+    for (day, h), v in dedupe(cells).items():
+        d[day] += v
+        if key == "steps": hour_steps[(day.year, h)] += v
     daily[key] = d
-hour_steps = defaultdict(float)
-for (day, h), by_src in hourly["steps"].items(): hour_steps[(day.year, h)] += max(by_src.values())
 
 steps = daily["steps"]
 if not steps: sys.exit("no step data found")
@@ -116,12 +128,22 @@ wd = defaultdict(list)
 for d, v in zip(days_y, dsteps): wd[d.weekday()].append(v)
 best_day = max(days_y, key=lambda d: steps.get(d, 0))
 
-# ---- sleep: per night, first asleep start and last asleep end (nights that look like main sleep)
+# ---- sleep: merge overlapping "asleep" records from all sources (Watch, iPhone, sleep apps), join pieces with
+# gaps under 90 min into blocks, and keep each day's longest block that ends between 3 am and 2 pm (the main sleep)
+segs = sorted(seg for v in sleep.values() for seg in v)
+blocks = []
+for s, e in segs:
+    if blocks and s <= blocks[-1][1] + timedelta(minutes=90):
+        b = blocks[-1]
+        if s > b[1]: b[2] += (e - s).total_seconds()                       # new piece after a short gap
+        elif e > b[1]: b[2] += (e - b[1]).total_seconds()                  # overlapping piece: count only the new part
+        b[1] = max(b[1], e)
+    else: blocks.append([s, e, (e - s).total_seconds()])
 nights = {}
-for wake_day, segs in sleep.items():
-    segs.sort(); s0, e1 = segs[0][0], max(e for _, e in segs)
-    asleep = sum((e - s).total_seconds() for s, e in segs) / 3600
-    if asleep >= 3: nights[wake_day] = (s0, e1, asleep)
+for s, e, secs in blocks:
+    asleep = secs / 3600
+    if not (3 <= e.hour < 14) or not (3 <= asleep <= 14): continue
+    if e.date() not in nights or asleep > nights[e.date()][2]: nights[e.date()] = (s, e, asleep)
 def hrs(t, base): return (t - datetime.combine(base, datetime.min.time())).total_seconds() / 3600
 sleep_y = {}
 for y in years:
@@ -141,7 +163,8 @@ for w in workouts:
 home = None
 if z:
     pts = Counter()
-    for w in workouts:
+    this_year = [w for w in workouts if w["route"] and w["start"][:4] == str(Y)]
+    for w in this_year or workouts:   # this year's routes: people move
         if not w["route"]: continue
         name = "apple_health_export" + w["route"]
         try:
@@ -153,6 +176,13 @@ if z:
             pts[(round(lat, 1), round(lon, 1))] += 1
     if pts: (lat, lon), n = pts.most_common(1)[0]; home = {"lat": lat, "lon": lon, "routes": n, "of": sum(pts.values())}
 
+# heartbeats: average of hourly mean heart rates (so dense workout sampling doesn't skew it) x minutes in the range
+heartbeats = {}
+for y in years:
+    hm = [c[0] / c[1] for (d, h), c in hr_hour.items() if d.year == y and in_ytd(d) and c[1]]
+    if len(hm) > 24 * 30:
+        n_days = (date(y, *ytd_cut) - date(y, 1, 1)).days + 1
+        heartbeats[y] = {"mean_bpm": round(st.mean(hm), 1), "beats": round(st.mean(hm) * 1440 * n_days)}
 rmin = min(((v, d.isoformat()) for d, v in rhr.items() if d.year == Y), default=(None, None))
 life_mi = sum(daily["miles"].values()); life_fl = sum(daily["flights"].values())
 out = {
@@ -171,10 +201,12 @@ out = {
     "exercise_hours_by_year": {y: round(v / 60) for y, v in per_year(daily["exercise_min"], ytd=True).items()},
     "resting_hr": {"by_year": per_year(rhr, f=st.mean), "min": rmin[0], "min_date": rmin[1],
                    "lifetime_min": min(rhr.values()) if rhr else None},
-    "vo2max": {"by_year": {y: round(max(v for d, v in vo2 if d.year == y), 1) for y in sorted({d.year for d, _ in vo2})},
+    # medians: early Watch estimates can be wildly high, so a yearly max is unreliable
+    "vo2max": {"median_by_year": {y: round(st.median(v for d, v in vo2 if d.year == y), 1) for y in sorted({d.year for d, _ in vo2})},
+               "peak_this_year": max((v for d, v in vo2 if d.year == Y), default=None),
                "latest": vo2 and round(max(vo2)[1], 1)},
     "hrv_median_by_year": {y: round(st.median(v)) for y, v in sorted(hrv.items())},
-    "heartbeats_est": {y: round(hr_sum[y] / hr_n[y] * 60 * 24 * 365) for y in sorted(hr_n)},
+    "heartbeats_est": heartbeats,
     "sleep_by_year": sleep_y,
     "workouts": {"count_by_year": {y: sum(c.values()) for y, c in sorted(wk_y.items())},
                  "by_type_by_year": {y: dict(c.most_common()) for y, c in sorted(wk_y.items())},

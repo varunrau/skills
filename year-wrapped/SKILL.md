@@ -39,6 +39,7 @@ The script streams the XML, so multi-gigabyte exports are fine. It de-duplicates
 Sanity-check `stats.json` before using it:
 
 - Steps per year should be plausible (roughly 1–7 million). A year far above the others usually means double-counted sources; one far below usually means a year without a Watch.
+- Workout types depend on the app that logged them, so a sport can be undercounted (one test export showed 16 tennis workouts where the person counted 48). Confirm the count of their top sport before building a slide on it.
 - Years before the person had an iPhone or Watch are partial. Leave them out of comparisons (`first_day` tells you where data starts).
 - `home` is the rounded start point of their workout routes. Name the city from the coordinates, and confirm it with the person ("Looks like you're in Austin, right?"). If there are no routes, ask where they're based.
 - If `partial_year` is true, every comparison must say so in the copy ("By December 8…"). Comparisons across years are already over the same date range.
@@ -85,7 +86,8 @@ Make every comparison local and personal:
 - **Food:** pick something they'd smile at (ask, or use something regional). Show the count as calories ÷ food calories, and state the per-item calories you used in a comment. Common values: Big Mac 590, slice of pizza 285, donut 250, croissant 230, taco 170, banana 105.
 - **Mountain:** one flight of stairs is about 3 m (10 ft). Everest is 8,849 m, so 1 Everest ≈ 2,950 flights. Use a mountain nearer to them if it gives a nicer number (Mt. Fuji 3,776 m, Kilimanjaro 5,895 m, Mont Blanc 4,806 m, Mt. Rainier 4,392 m, Ben Nevis 1,345 m).
 - **Earth:** circumference is 24,901 miles.
-- **Heartbeats:** `heartbeats_est` is mean sampled heart rate × minutes in a year. Phrase it as "about".
+- **Heartbeats:** `heartbeats_est` is the average of hourly mean heart rates × minutes in the date range. Phrase it as "about".
+- **VO2 max:** use `median_by_year` for trends and `peak_this_year` for a headline; early Watch estimates can be wildly high, so ignore yearly maxima from the first year or two.
 - **Sport objects:** tennis balls in a jar, basketballs, bike wheels, swimming lanes filling, a yoga mat unrolling. Use the person's real top workout type.
 
 Write copy as second person, warm and a little playful, with no health advice and no judgement (never "you should sleep more"). Every number on the page must come from `stats.json` or from arithmetic you can show. If a fact can't be verified, cut it.
