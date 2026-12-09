@@ -13,7 +13,7 @@ assets/template.html      a working story-page engine to build on
 Install with the skills CLI:
 
 ```
-npx skills add varunrau/skills --skill year-wrapped
+npx skills add https://github.com/varunrau/skills/tree/main/year-wrapped
 ```
 
 Then ask: "Make me a 2026 wrapped page from my Apple Health export" and point it at your `export.zip` (Health app → profile picture → Export All Health Data).
