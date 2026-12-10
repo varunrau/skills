@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Fill the {{PLACEHOLDERS}} (see SKILL.md). BASE is the URL path the site is served from, ending in "/"
+     (e.g. "/swing/"), or "" when opening the file from disk. -->
+<meta name="swing-base" content="{{BASE}}">
+<meta name="description" content="{{DESCRIPTION}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:url" content="{{PAGE_URL}}">
+<meta property="og:image" content="{{PAGE_URL}}og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{PAGE_URL}}og.png">
+<link rel="icon" href="{{BASE}}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{BASE}}favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="{{BASE}}apple-touch-icon.png">
+<title>{{TITLE}}</title>
+<style>
+  /* Default look: paper + grid, cream cards, ink borders, hard shadows, monospace. Restyle the :root tokens
+     (and fonts) to match the host site; keep the layout and the status colours' meaning. */
+  :root {
+    --paper: #f6f6f3; --grid: #ececE7; --card: #fffef9; --ink: #171b26; --hl: #f2c14e; --muted: #5d6170; --line: #e2e1da;
+    --good: #2e9e5b; --warn: #d9932b; --bad: #d64545; --info: #b9bdc7; --ref: #13858a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; color: var(--ink); font: 14px/1.6 var(--mono);
+    background-color: var(--paper);
+    background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+    background-size: 10px 10px; }
+  a { color: inherit; }
+  header { display: flex; align-items: center; gap: 12px; padding: 24px 28px 14px; }
+  header h1 { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+  header h1::before { content: ""; width: 14px; height: 14px; flex: none; background: var(--hl); border: 2px solid var(--ink); }
+  header h1 a { text-decoration: none; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 430px); gap: 28px; padding: 8px 28px 40px; }
+  .left { min-width: 0; }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: calc(72vh * .75 * 2 + 18px); margin: 0 auto; }
+  .pane { min-width: 0; }
+  .stage { position: relative; aspect-ratio: 3 / 4; background: var(--ink); overflow: hidden;
+    border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cap { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; font-size: 12.5px; }
+  .cap b { font-weight: 700; }
+
+  .bar { max-width: calc(72vh * .75 * 2 + 18px); margin: 20px auto 0; }
+  .ticks { position: relative; height: 18px; font-size: 10.5px; color: var(--muted); }
+  .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .track { position: relative; display: flex; height: 44px; border: 2px solid var(--ink); background: var(--card);
+    box-shadow: 4px 4px 0 var(--ink); cursor: pointer; touch-action: none; user-select: none; }
+  .seg { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0;
+    border-right: 2px solid var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .seg:last-child { border-right: 0; }
+  .seg:hover { background: #f7f3e4; }
+  .seg.on { background: var(--hl); }
+  .seg i { width: 9px; height: 9px; flex: none; border: 1.5px solid var(--ink); }
+  .seg em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+  .seg u { display: none; text-decoration: none; }
+  .head { position: absolute; z-index: 2; top: -7px; bottom: -7px; width: 3px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+  .head::before { content: ""; position: absolute; top: 0; left: -4px; width: 11px; height: 7px; background: var(--ink); }
+  .controls { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 22px; }
+  .btn { display: inline-grid; place-items: center; height: 44px; min-width: 44px; padding: 0 12px;
+    border: 2px solid var(--ink); background: var(--card); color: var(--ink); font: 700 13px var(--mono); cursor: pointer;
+    box-shadow: 3px 3px 0 var(--ink); border-radius: 0;
+    transition: transform 80ms steps(2), box-shadow 80ms steps(2), background 80ms steps(2); }
+  .btn:hover, .btn:focus-visible { background: var(--hl); outline: none; }
+  .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .btn:disabled { opacity: .35; cursor: default; background: var(--card); }
+  .btn.round { width: 52px; height: 52px; padding: 0; }
+  .btn svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+  .btn.round svg { width: 20px; height: 20px; }
+  .btn.round:not(.on) svg { margin-left: 2px; }
+  select.btn { appearance: none; -webkit-appearance: none; padding: 0 14px; }
+
+  aside { min-width: 0; }
+  .panel { position: sticky; top: 16px; background: var(--card); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 22px 24px 24px; }
+  .panel h2 { font-size: 19px; line-height: 1.3; margin: 0 0 4px; letter-spacing: -.01em; }
+  .pill { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 1px 7px; color: var(--ink); border: 2px solid var(--ink); vertical-align: 3px; }
+  .panel h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin: 20px 0 6px; }
+  .panel h3::before { content: ""; display: inline-block; width: 9px; height: 9px; border: 1.5px solid var(--ink); margin-right: 9px; vertical-align: 0; }
+  .panel h3.t::before { background: var(--card); }
+  .panel h3.y::before { background: var(--you, var(--ink)); }
+  .panel h3.r::before { background: var(--ref); }
+  .panel p { margin: 0; font-size: 13px; color: #2b2f3b; }
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 13px; border-top: 2px solid var(--ink); }
+  th, td { text-align: right; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; color: var(--muted); }
+  th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+  td.y { font-weight: 700; }
+  td.r { color: var(--ref); font-weight: 700; }
+  .nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; }
+  .nav .btn { height: 38px; font-size: 12px; }
+
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; padding: 8px 16px 32px; }
+    header { padding: 18px 16px 10px; }
+    .panes, .bar { max-width: none; }
+    .panes { gap: 14px; }
+    .stage { box-shadow: 4px 4px 0 var(--ink); }
+    .seg em { display: none; }
+    .seg u { display: inline; }
+    .panel { position: static; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{TITLE}}</h1>
+</header>
+
+<main>
+  <section class="left">
+    <div class="panes">
+      <div class="pane">
+        <div class="stage"><canvas id="cv-you"></canvas></div>
+        <div class="cap"><b id="you-name">Your swing</b></div>
+      </div>
+      <div class="pane">
+        <div class="stage"><canvas id="cv-ref"></canvas></div>
+        <div class="cap"><b id="ref-name"></b></div>
+      </div>
+    </div>
+
+    <div class="bar">
+      <div class="ticks" id="ticks"></div>
+      <div class="track" id="track"><div class="head" id="head"></div></div>
+      <div class="controls">
+        <button class="btn" id="prev" title="Previous chapter (←)" aria-label="Previous chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1.3"/><path d="M19 6.2v11.6a1.1 1.1 0 0 1-1.7.9L9.6 13a1.2 1.2 0 0 1 0-2l7.7-5.7a1.1 1.1 0 0 1 1.7.9z"/></svg></button>
+        <button class="btn round" id="play" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.9v14.2a1.3 1.3 0 0 0 2 1.1l11-7.1a1.3 1.3 0 0 0 0-2.2L9 3.8a1.3 1.3 0 0 0-2 1.1z"/></svg></button>
+        <button class="btn" id="next" title="Next chapter (→)" aria-label="Next chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1.3"/><path d="M5 6.2v11.6a1.1 1.1 0 0 0 1.7.9l7.7-5.7a1.2 1.2 0 0 0 0-2L6.7 5.3A1.1 1.1 0 0 0 5 6.2z"/></svg></button>
+        <select class="btn" id="rate" title="Speed">
+          <option value="0.125">⅛×</option><option value="0.25" selected>¼×</option><option value="0.5">½×</option><option value="1">1×</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <aside><div class="panel" id="panel"></div></aside>
+</main>
+
+<script>
+'use strict';
+const ROOT = (document.querySelector('meta[name="swing-base"]')?.content || '').replace(/^\{\{BASE\}\}$/, '');
+const qs = new URLSearchParams(location.search);
+const loadScript = src => new Promise((ok, err) => {
+  const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => err(new Error(src)); document.head.appendChild(s);
+});
+
+(async function boot() {
+  await loadScript(ROOT + 'compare-data.js');
+  const CMP = window.COMPARE;
+  const U = CMP.swings.find(s => s.id === qs.get('s')) || CMP.swings[0];
+  const R = CMP.ref;
+  for (const e of [U, R]) { e.spriteImg = new Image(); e.spriteImg.src = ROOT + e.frames + 'sprite.jpg'; }   // start early
+  await loadScript(ROOT + R.data); const RD = window.SWING;
+  await loadScript(ROOT + U.data); const UD = window.SWING;
+  start(CMP, U, UD, R, RD);
+})().catch(e => { document.body.insertAdjacentHTML('afterbegin', `<p style="color:#c00;padding:20px">Failed to load: ${e.message}</p>`); });
+
+function start(CMP, U, UD, R, RD) {
+  const $ = id => document.getElementById(id);
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const COL = { good: css('--good'), warn: css('--warn'), bad: css('--bad'), info: css('--info'), ref: css('--ref') };
+  const STATUS_WORD = { good: 'on track', warn: 'watch', bad: 'fix', info: 'note' };
+
+  // ---------------------------------------------------------------- header
+  $('you-name').textContent = U.label;
+  $('ref-name').textContent = R.label;
+
+  // ---------------------------------------------------------------- time mapping
+  // The master clock runs on the reference clip (index m, real-time frames). Each key position of the swing is
+  // aligned, and the user's swing is linearly time-warped between neighbouring key positions.
+  const KEYS = ['takeaway', 'p2', 'p3', 'top_reached', 'top', 'p5', 'p6', 'impact', 'finish'];
+  const endOf = e => e.start + (e.count - 1) * e.step;
+  const RK = RD.summary.key, UK = UD.summary.key;
+  const pairs = [[R.start, U.start]];
+  for (const k of KEYS) if (RK[k] != null && UK[k] != null) pairs.push([RK[k], UK[k]]);
+  pairs.push([endOf(R), endOf(U)]);
+  const AL = pairs.filter((p, i) => i === 0 || (p[0] > pairs[i - 1][0] && p[1] > pairs[i - 1][1]));
+  function warp(rf) {                       // reference data frame -> user data frame
+    if (rf <= AL[0][0]) return AL[0][1];
+    for (let i = 1; i < AL.length; i++) if (rf <= AL[i][0]) {
+      const [a0, b0] = AL[i - 1], [a1, b1] = AL[i];
+      return b0 + (rf - a0) / (a1 - a0) * (b1 - b0);
+    }
+    return AL[AL.length - 1][1];
+  }
+  const M = R.count - 1;                                   // master range 0..M
+  const mOf = rf => Math.max(0, Math.min(M, (rf - R.start) / R.step));
+  const REAL_FPS = RD.summary.fps * (RD.summary.slowmo || 1);
+
+  // ---------------------------------------------------------------- chapters
+  const CH = U.chapters;
+  const keyM = k => k === 'start' ? 0 : mOf(RK[k]);
+  CH.forEach((c, i) => { c.m0 = keyM(c.start); c.m1 = i + 1 < CH.length ? keyM(CH[i + 1].start) : M + 1; c.mA = keyM(c.anchor); });
+
+  // ---------------------------------------------------------------- panes
+  // Frames are individual JPEGs (iOS won't decode a hidden <video> for canvas use). Until a frame has
+  // loaded, the nearest loaded one is drawn.
+  function makePane(id, entry, data, side) {
+    const p = { side, entry, data, S: data.summary, cv: $('cv-' + id), shown: -1, imgs: new Array(entry.count), ok: new Array(entry.count).fill(false) };
+    p.ctx = p.cv.getContext('2d');
+    const sp = entry.spriteImg;
+    p.spriteOk = sp.complete && sp.naturalWidth > 0;
+    if (!p.spriteOk) sp.addEventListener('load', () => { p.spriteOk = true; draw(p); }, { once: true });
+    return p;
+  }
+  function loadFrame(p, i) {
+    return new Promise(res => {
+      if (i < 0 || i >= p.entry.count) return res();
+      if (p.imgs[i]) return res();
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = () => { p.ok[i] = true; if (i === p.shown || p.drawn == null) draw(p); res(); };
+      im.onerror = () => res();
+      im.src = ROOT + p.entry.frames + String(i).padStart(3, '0') + '.jpg';
+      p.imgs[i] = im;
+    });
+  }
+  async function preload(p, order) {           // a few requests in flight at a time
+    let next = 0;
+    const worker = async () => { while (next < order.length) await loadFrame(p, order[next++]); };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+  function nearestLoaded(p, i) {
+    for (let d = 0; d < p.entry.count; d++) {
+      if (p.ok[i - d]) return i - d;
+      if (p.ok[i + d]) return i + d;
+    }
+    return -1;
+  }
+  function request(p, idx) {
+    idx = Math.max(0, Math.min(p.entry.count - 1, idx));
+    if (idx === p.shown) return;
+    p.shown = idx;
+    if (!p.imgs[idx]) loadFrame(p, idx);
+    draw(p);
+  }
+  const you = makePane('you', U, UD, 'you'), ref = makePane('ref', R, RD, 'ref');
+  const PANES = [you, ref];
+
+  // ---------------------------------------------------------------- state
+  let m = CH[0].mA, playing = false, override = null;
+  const urlCh = CH.findIndex(c => c.id === qs.get('c'));
+  if (urlCh >= 0) { m = CH[urlCh].mA; override = urlCh; }
+  function chapterAt(mm) { return Math.max(0, CH.findIndex(c => mm >= c.m0 && mm < c.m1)); }
+  const active = () => override ?? chapterAt(m);
+
+  function setM(mm, keepOverride) {
+    m = Math.max(0, Math.min(M, mm));
+    if (!keepOverride) override = null;
+    const rf = R.start + Math.round(m) * R.step;
+    request(ref, Math.round(m));
+    request(you, Math.round((warp(rf) - U.start) / U.step));
+    updateUI();
+  }
+
+  // ---------------------------------------------------------------- drawing
+  function draw(p) {
+    const cv = p.cv, dpr = window.devicePixelRatio || 1;
+    const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const ctx = p.ctx;
+    ctx.clearRect(0, 0, W, H);
+    if (p.shown < 0) return;
+    let fi = nearestLoaded(p, p.shown);
+    if (fi !== p.shown && p.spriteOk) fi = -2;               // exact frame not here yet: use the low-res sprite
+    p.drawn = fi < 0 ? (fi === -2 ? -2 : null) : fi;
+    if (fi === -1) {                                           // nothing loaded yet
+      ctx.save(); ctx.fillStyle = '#9aa0a6'; ctx.font = `${13 * dpr}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`; ctx.textAlign = 'center';
+      ctx.fillText('Loading…', W / 2, H / 2); ctx.restore(); return;
+    }
+    if (fi === -2) {
+      const sp = p.entry.sprite, i = p.shown;
+      ctx.drawImage(p.entry.spriteImg, (i % sp.cols) * sp.w, Math.floor(i / sp.cols) * sp.h, sp.w, sp.h, 0, 0, W, H);
+      fi = p.shown;
+    } else ctx.drawImage(p.imgs[fi], 0, 0, W, H);
+    const f = p.entry.start + fi * p.entry.step;               // data frame on screen (matches the picture)
+    const crop = p.entry.crop, k = W / crop.w;
+    const L = p.data.landmarks, VIS = p.data.visibility, S = p.S;
+    const cam = i => S.cam ? S.cam[i] : [0, 0];
+    const X = ([x, y]) => [(x - crop.x) * k, (y - crop.y) * k];
+    const lm = (i, fr = f) => X(L[fr][i]);
+    const camFix = (pt, fr) => [pt[0] - cam(fr)[0] + cam(f)[0], pt[1] - cam(fr)[1] + cam(f)[1]];   // other frame -> this frame
+    const AR = S.address_ref, arv = pt => X([pt[0] + cam(f)[0], pt[1] + cam(f)[1]]);
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const u = dpr * Math.max(.75, Math.min(1.25, W / dpr / 380));   // UI unit
+
+    // faint skeleton
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2 * u;
+    for (const [a, b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]]) {
+      if (Math.min(VIS[f][a], VIS[f][b]) < .3) continue;
+      ctx.beginPath(); ctx.moveTo(...lm(a)); ctx.lineTo(...lm(b)); ctx.stroke();
+    }
+    ctx.restore();
+
+    const c = CH[active()];
+    const col = p.side === 'ref' ? COL.ref : COL[c.status];
+    const label = p.side === 'ref' ? c.label.ref : c.label.you;
+    const line = (a, b, color, w = 3.5, dash) => {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w * u; ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3 * u;
+      if (dash) ctx.setLineDash(dash.map(d => d * u));
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
+    };
+    const dot = (pt, color, r = 5) => { ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * u;
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], r * u, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); };
+    const pelvis = mid(lm(23), lm(24)), shoulders = mid(lm(11), lm(12));
+    let target;
+
+    if (c.annot === 'setup' || c.annot === 'posture') {
+      // spine line (pelvis -> shoulders, extended) and the address spine as a ghost
+      const ext = (a, b, s) => [b[0] + (b[0] - a[0]) * s, b[1] + (b[1] - a[1]) * s];
+      if (c.annot === 'posture') {
+        const p0 = arv(AR.pelvis), s0 = arv(AR.shoulders);
+        line(p0, ext(p0, s0, .2), 'rgba(255,255,255,.9)', 2.5, [7, 6]);
+        const h0 = arv(AR.head);
+        line([h0[0] - 60 * u, h0[1]], [h0[0] + 60 * u, h0[1]], 'rgba(255,255,255,.9)', 2.5, [7, 6]);
+        dot(lm(0), col, 5);
+      } else {
+        line(pelvis, [pelvis[0], pelvis[1] - 1.25 * Math.hypot(shoulders[0] - pelvis[0], shoulders[1] - pelvis[1])], 'rgba(255,255,255,.85)', 2, [5, 6]);
+      }
+      line(pelvis, ext(pelvis, shoulders, .2), col, 4.5);
+      dot(pelvis, col); dot(shoulders, col);
+      target = c.annot === 'posture' ? lm(0) : mid(pelvis, shoulders);
+    } else if (c.annot === 'hipturn') {
+      line(lm(11), lm(12), 'rgba(255,255,255,.95)', 4);
+      line(lm(23), lm(24), col, 6);
+      dot(lm(23), col); dot(lm(24), col);
+      target = pelvis;
+    } else if (c.annot === 'transition') {
+      const K = S.key, hand = i => X(camFix(mid(L[i][15], L[i][16]), i));
+      const trace = (a, b, color) => {
+        if (b <= a) return;
+        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 3.5 * u; ctx.lineJoin = ctx.lineCap = 'round';
+        ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3 * u; ctx.beginPath();
+        for (let i = a; i <= b; i++) { const q = hand(i); i === a ? ctx.moveTo(...q) : ctx.lineTo(...q); }
+        ctx.stroke(); ctx.restore();
+      };
+      trace(K.takeaway, Math.min(f, K.top), '#4aa3ff');
+      trace(K.top, Math.min(f, K.impact), col);
+      line(lm(23), lm(24), 'rgba(255,255,255,.9)', 3);
+      line(lm(11), lm(12), 'rgba(255,255,255,.9)', 3);
+      target = mid(lm(15), lm(16)); dot(target, col);
+    } else if (c.annot === 'hipline') {
+      const tb = S.toward_ball || 1;
+      const rx = arv([AR.rear_hip_x, 0])[0], top = arv(AR.shoulders)[1], bot = arv(AR.ankles)[1];
+      line([rx, top], [rx, bot], 'rgba(255,255,255,.95)', 2.5, [8, 6]);
+      const h = tb > 0 ? (lm(23)[0] < lm(24)[0] ? lm(23) : lm(24)) : (lm(23)[0] > lm(24)[0] ? lm(23) : lm(24));
+      line([rx, h[1]], h, col, 4);
+      dot(h, col, 6);
+      target = h;
+    } else if (c.annot === 'tempo') {
+      const t = c.tempo[p.side === 'ref' ? 'ref' : 'you'];
+      const tot = t[0] + t[1], x0 = 14 * u, w = W - 28 * u, y = H - 40 * u, hh = 14 * u;
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.55)'; roundRect(ctx, x0 - 8 * u, y - 26 * u, w + 16 * u, hh + 38 * u, 8 * u); ctx.fill();
+      ctx.fillStyle = '#4aa3ff'; ctx.fillRect(x0, y, w * t[0] / tot, hh);
+      ctx.strokeStyle = '#fffef9'; ctx.lineWidth = 1.5 * u; ctx.strokeRect(x0, y, w, hh);
+      ctx.fillStyle = col; ctx.fillRect(x0 + w * t[0] / tot, y, w * t[1] / tot, hh);
+      ctx.fillStyle = '#fff'; ctx.font = `${11 * u}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`; ctx.textBaseline = 'bottom';
+      ctx.fillText(`back ${t[0].toFixed(2)}s`, x0, y - 4 * u);
+      ctx.textAlign = 'right'; ctx.fillText(`down ${t[1].toFixed(2)}s`, x0 + w, y - 4 * u);
+      ctx.restore();
+      target = null;
+    }
+    callout(ctx, label, col, target, W, H, u, c.annot === 'tempo');
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  // Label box in the top-left corner area with a leader line to the body part being analysed.
+  function callout(ctx, text, color, target, W, H, u, atTop) {
+    ctx.save();
+    const fs = 12 * u, pad = 8 * u;
+    ctx.font = `700 ${fs}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+    // wrap to at most ~58% of the pane
+    const maxW = W * .58, words = text.split(' '), lines = [''];
+    for (const w of words) {
+      const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t;
+    }
+    const bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + pad * 2 + 4 * u, bh = lines.length * fs * 1.3 + pad * 1.6;
+    let bx = 10 * u, by = atTop || !target ? 10 * u : target[1] - bh - 46 * u;
+    by = Math.max(10 * u, Math.min(H - bh - 10 * u, by));
+    if (target) {
+      const ax = bx + bw, ay = by + bh;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 3 * u;
+      ctx.beginPath(); ctx.moveTo(Math.min(ax - 8 * u, target[0]), ay); ctx.lineTo(target[0], target[1]); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.fillStyle = '#171b26'; ctx.fillRect(bx + 3 * u, by + 3 * u, bw, bh);             // hard shadow
+    ctx.fillStyle = '#fffef9'; ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#171b26'; ctx.lineWidth = 2 * u; ctx.strokeRect(bx + u, by + u, bw - 2 * u, bh - 2 * u);
+    ctx.fillStyle = color; ctx.fillRect(bx + 2 * u, by + 2 * u, 5 * u, bh - 4 * u);
+    ctx.fillStyle = '#171b26'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    lines.forEach((l, i) => ctx.fillText(l, bx + pad + 4 * u, by + pad * .8 + i * fs * 1.3));
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- timeline + panel
+  const track = $('track'), headEl = $('head');
+  CH.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'seg'; d.style.flex = '1 0 0'; d.dataset.i = i;
+    d.innerHTML = `<i style="background:${COL[c.status]}"></i><em>${shortName(c)}</em><u>${i + 1}</u>`;
+    d.title = c.title;
+    track.appendChild(d);
+  });
+  function shortName(c) { return { setup: 'Setup', hipturn: 'Hip turn', transition: 'Transition', hipline: 'Hip line', posture: 'Impact posture', tempo: 'Tempo' }[c.id] || c.title; }
+  // Chapters get equal widths on the bar; inside a chapter, position is linear in time.
+  function barOf(mm) {
+    const i = chapterAt(Math.min(mm, M)), c = CH[i];
+    return (i + Math.min(1, (mm - c.m0) / (c.m1 - c.m0))) / CH.length;
+  }
+  function mOfBar(x) {
+    x = Math.max(0, Math.min(1, x)) * CH.length;
+    const i = Math.min(CH.length - 1, Math.floor(x)), c = CH[i];
+    return c.m0 + (x - i) * (c.m1 - c.m0);
+  }
+  const TICKS = [['takeaway', 'Takeaway'], ['p2', 'P2'], ['top', 'Top'], ['p5', 'P5'], ['impact', 'Impact'], ['finish', 'Finish']];
+  $('ticks').innerHTML = TICKS.filter(([k]) => RK[k] != null && k !== 'takeaway')
+    .map(([k, n]) => `<span style="left:${100 * barOf(mOf(RK[k]))}%">${n}</span>`).join('');
+
+  let lastPanel = -1;
+  function updateUI() {
+    headEl.style.left = `calc(${100 * barOf(m)}% - 1px)`;
+    const a = active();
+    [...track.querySelectorAll('.seg')].forEach((s, i) => s.classList.toggle('on', i === a));
+    if (a !== lastPanel) { lastPanel = a; renderPanel(a); PANES.forEach(draw); }
+  }
+  function renderPanel(i) {
+    const c = CH[i], col = COL[c.status];
+    $('panel').style.setProperty('--you', col);
+    $('panel').innerHTML = `
+      <h2>${c.title} <span class="pill" style="background:${col}">${STATUS_WORD[c.status]}</span></h2>
+      <h3 class="t">Theory</h3><p>${c.theory}</p>
+      <h3 class="y">What you’re doing</h3><p>${c.you}</p>
+      <h3 class="r">How ${R.short} does it</h3><p>${c.ref}</p>
+      <table><thead><tr><th></th><th>You</th><th>${R.short}</th></tr></thead><tbody>
+        ${c.stats.map(([n, y, r]) => `<tr><td>${n}</td><td class="y">${y}</td><td class="r">${r}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="nav">
+        <button class="btn" ${i === 0 ? 'disabled' : ''} data-go="${i - 1}">← ${i > 0 ? shortName(CH[i - 1]) : ''}</button>
+        <button class="btn" ${i === CH.length - 1 ? 'disabled' : ''} data-go="${i + 1}">${i < CH.length - 1 ? shortName(CH[i + 1]) : ''} →</button>
+      </div>`;
+    $('panel').querySelectorAll('[data-go]').forEach(b => b.onclick = () => goChapter(+b.dataset.go));
+    const url = new URL(location.href); url.searchParams.set('s', U.id); url.searchParams.set('c', c.id);
+    history.replaceState(null, '', url);
+  }
+  function goChapter(i) {
+    i = Math.max(0, Math.min(CH.length - 1, i));
+    pause(); setM(CH[i].mA, true); override = i; lastPanel = -1; updateUI();
+  }
+
+  // scrubbing: a tap on a chapter jumps to it, a drag scrubs
+  let drag = null;
+  const mAtX = x => { const r = track.getBoundingClientRect(); return mOfBar((x - r.left) / r.width); };
+  track.addEventListener('pointerdown', e => { drag = { x: e.clientX, moved: false }; track.setPointerCapture(e.pointerId); pause(); });
+  track.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
+    if (drag.moved) setM(mAtX(e.clientX));
+  });
+  track.addEventListener('pointerup', e => {
+    if (drag && !drag.moved) goChapter(chapterAt(mAtX(e.clientX)));
+    drag = null;
+  });
+
+  // ---------------------------------------------------------------- playback
+  let raf = 0, last = 0;
+  function tick(t) {
+    const rate = +$('rate').value;
+    let mm = m + (t - last) / 1000 * REAL_FPS * rate; last = t;
+    if (mm >= M) mm = 0;                       // loop
+    setM(mm);
+    raf = requestAnimationFrame(tick);
+  }
+  function play() { if (playing) return; playing = true; override = null; last = performance.now(); raf = requestAnimationFrame(tick); setPlayIcon(true); }
+  function pause() { playing = false; cancelAnimationFrame(raf); setPlayIcon(false); }
+  function setPlayIcon(on) { const b = $('play'); b.innerHTML = on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.9v14.2a1.3 1.3 0 0 0 2 1.1l11-7.1a1.3 1.3 0 0 0 0-2.2L9 3.8a1.3 1.3 0 0 0-2 1.1z"/></svg>'; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+  $('play').onclick = () => playing ? pause() : play();
+  $('prev').onclick = () => goChapter(active() - 1);
+  $('next').onclick = () => goChapter(active() + 1);
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') return;
+    if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); goChapter(active() - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); goChapter(active() + 1); }
+    else if (e.key === ',') { pause(); setM(Math.round(m) - 1, true); }
+    else if (e.key === '.') { pause(); setM(Math.round(m) + 1, true); }
+    else if (/^[1-9]$/.test(e.key) && CH[+e.key - 1]) goChapter(+e.key - 1);
+  });
+  window.addEventListener('resize', () => PANES.forEach(draw));
+  window.cmp = { setM, goChapter, get m() { return m; }, PANES, warp, loaded: () => PANES.map(p => p.ok.filter(Boolean).length + '/' + p.entry.count) };   // for testing
+
+  setM(m, override != null);
+  lastPanel = -1; updateUI();
+  for (const p of PANES) {
+    const toIdx = p === ref ? (mm => Math.round(mm)) : (mm => Math.round((warp(R.start + Math.round(mm) * R.step) - U.start) / U.step));
+    const first = [...new Set([p.shown, ...CH.map(c => Math.max(0, Math.min(p.entry.count - 1, toIdx(c.mA))))])];
+    const all = [...first, ...Array.from({ length: p.entry.count }, (_, i) => i).filter(i => !first.includes(i))];
+    const sp = p.entry.spriteImg;   // full frames wait for the sprite, apart from the one on screen
+    if (p.spriteOk) preload(p, all); else sp.addEventListener('load', () => preload(p, all), { once: true });
+    sp.addEventListener('error', () => preload(p, all), { once: true });
+  }
+}
+</script>
+</body>
+</html>

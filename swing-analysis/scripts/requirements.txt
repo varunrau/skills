@@ -1,0 +1,7 @@
+# Python 3.12 (mediapipe has no wheels for 3.13+ yet). Tested versions:
+mediapipe==1.3.0
+opencv-python==5.1.0.95
+numpy==2.5.5
+imageio-ffmpeg==0.8.2   # bundles an ffmpeg binary, so no system ffmpeg is needed
+# Only for checking the finished page in a phone-sized Safari engine (optional):
+# playwright==1.65.3   then: playwright install webkit
