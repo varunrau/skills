@@ -31,7 +31,7 @@ The script streams the XML, so multi-gigabyte exports are fine. It de-duplicates
 
 List every candidate story the data supports, then pick the 10–16 strongest. A story is worth a slide when it is **true, specific and surprising to them**: a record, a big change, a pattern they didn't know about, or a fun scale comparison. Skip anything where the data is thin (for example, fewer than ~30 nights of sleep or no workouts).
 
-Candidate menu. Use what fits; invent new ones when the data has something distinctive.
+Here are some examples that you could use. You should come up with what you believe matches the user's history best. The key elements across all of these ideas is that it blends data with a narrative that can surprise and delight the user by recontextualizing the information to give them a new intuition for how they lived their year.
 
 | Story | When to use it | Visual idea |
 |---|---|---|
@@ -43,7 +43,6 @@ Candidate menu. Use what fits; invent new ones when the data has something disti
 | Their weekday | One weekday clearly stands out | Horizontal bars Mon–Sun, the winner inverted |
 | Morning or night person | Workouts or steps cluster at a time of day | Sunrise or night sky, hour of day as the big number |
 | Sleep: wake time or bedtime shift | A shift of 30+ minutes vs. earlier years | Sleep windows per year on a 9 pm–9 am axis |
-| Distance walked as a trip | Always, if distance exists | Map arc from their home city to a city that far away |
 | Lifetime miles vs. Earth's circumference | Several years of data | Spinning dotted globe with a trail |
 | Top sport | One workout type dominates | The sport's object, multiplied: one per session |
 | Resting heart rate low point | Clear low this year | Beating heart with an ECG line |
@@ -53,25 +52,7 @@ Candidate menu. Use what fits; invent new ones when the data has something disti
 | Fun facts | End of the story | 4–5 short lines with the numbers highlighted |
 | Receipt | Last slide | A thermal receipt itemizing the year |
 
-Make every comparison local and personal:
-
-- **Distance trip:** start from the person's home city and pick a destination whose great-circle distance is close to their miles walked (within ~10%). Choose a destination they'd recognize. Never default to New York; only use a city pair that makes sense for them.
-
-  ```python
-  from math import radians, sin, cos, asin, sqrt
-  def miles(a, b):  # a, b = (lat, lon)
-      la1, lo1, la2, lo2 = map(radians, (*a, *b))
-      h = sin((la2 - la1) / 2) ** 2 + cos(la1) * cos(la2) * sin((lo2 - lo1) / 2) ** 2
-      return 3958.8 * 2 * asin(sqrt(h))
-  # list ~50 well-known cities with coordinates yourself, then pick the one whose miles(home, city) is closest to the target
-  ```
-
-- **Food:** pick something they'd smile at (ask, or use something regional). Show the count as calories ÷ food calories, and state the per-item calories you used in a comment. Common values: Big Mac 590, slice of pizza 285, donut 250, croissant 230, taco 170, banana 105.
-- **Mountain:** one flight of stairs is about 3 m (10 ft). Everest is 8,849 m, so 1 Everest ≈ 2,950 flights. Use a mountain nearer to them if it gives a nicer number (Mt. Fuji 3,776 m, Kilimanjaro 5,895 m, Mont Blanc 4,806 m, Mt. Rainier 4,392 m, Ben Nevis 1,345 m).
-- **Earth:** circumference is 24,901 miles.
-- **Heartbeats:** `heartbeats_est` is the average of hourly mean heart rates × minutes in the date range. Phrase it as "about".
-- **VO2 max:** use `median_by_year` for trends and `peak_this_year` for a headline; early Watch estimates can be wildly high, so ignore yearly maxima from the first year or two.
-- **Sport objects:** tennis balls in a jar, basketballs, bike wheels, swimming lanes filling, a yoga mat unrolling. Use the person's real top workout type.
+Each visualization should be visually striking and carefully animated. Launch a sub agent for each visualization and prompt it to try hard to create an interesting data visualization. DO NOT draw simple svgs as they tend to look like AI slop. Review the sub agents work and go through at least one round of critique with them until you have arrived at a high quality output that a senior brand designer might publish.
 
 Write copy as second person, warm and a little playful, with no health advice and no judgement (never "you should sleep more"). Every number on the page must come from `stats.json` or from arithmetic you can show. If a fact can't be verified, cut it.
 
